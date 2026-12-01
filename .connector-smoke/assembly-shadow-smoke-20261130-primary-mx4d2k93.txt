@@ -1,0 +1,5 @@
+Disposable GitHub Connector transport smoke test.
+Repository: night-outlook/hybridclr
+Base branch: codex/assembly-shadow-r01b-h1
+Base commit: c3c232023724cbad565b85e9b2c3beea8ce2789a
+Scope: transport readiness only. No implementation, acceptance, or Local execution authority.
