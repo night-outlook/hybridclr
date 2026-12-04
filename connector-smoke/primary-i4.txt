@@ -1,0 +1,7 @@
+Unity-Solutions Primary increment 4 Connector transport smoke.
+Operational transport evidence only.
+Repository: night-outlook/hybridclr
+Base branch: codex/assembly-shadow-r01b-h1
+Base commit: c3c232023724cbad565b85e9b2c3beea8ce2789a
+Disposable branch: codex/connector-smoke-20261203-primary-i4-d3f2bb93487e
+No implementation change or Local execution authorization.
