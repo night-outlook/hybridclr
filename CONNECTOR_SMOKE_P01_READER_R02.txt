@@ -1,0 +1,2 @@
+Disposable GitHub Connector transport verification for the P01 preserved-record reader source review.
+No Local operation or product acceptance is authorized.
