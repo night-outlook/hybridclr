@@ -1,0 +1,2 @@
+Disposable GitHub Connector write-path check for P01 reader R03 corrections.
+No feature-branch content or product acceptance evidence.
