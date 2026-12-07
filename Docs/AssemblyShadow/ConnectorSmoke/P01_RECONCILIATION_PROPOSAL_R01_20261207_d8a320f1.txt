@@ -1,0 +1,5 @@
+Connector write/readback smoke for the bounded preserved-record reconciliation proposal.
+Repository: night-outlook/hybridclr
+Base: c3c232023724cbad565b85e9b2c3beea8ce2789a
+Production: CLOSED_NO_LOCAL_EXECUTION.
+No Local operation is assigned by this smoke commit.
