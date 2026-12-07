@@ -1,0 +1,5 @@
+D5B P01 reconciliation reader R05 Connector-only write smoke.
+Repository: night-outlook/hybridclr
+Base: c3c232023724cbad565b85e9b2c3beea8ce2789a
+Production gate: CLOSED_NO_LOCAL_EXECUTION.
+No Local execution, validation, archive access, or publication is authorized.
