@@ -1,0 +1,2 @@
+Connector write/readback smoke for P01 runtime/caller qualification R01.
+Disposable documentation only. No Local execution or production authorization.
