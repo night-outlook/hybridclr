@@ -1,0 +1,2 @@
+Disposable Connector transport check for D5B-P01-CANDIDATE-BINDING-DISPOSITION-R01.
+No runtime qualification, Local operation or product acceptance is implied.
