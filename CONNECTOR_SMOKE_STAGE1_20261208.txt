@@ -1,0 +1,2 @@
+Disposable Connector transport check for D5B-P01-RUNTIME-CALLER-STAGE1-EVIDENCE-R01.
+No project acceptance or Local execution is implied.
