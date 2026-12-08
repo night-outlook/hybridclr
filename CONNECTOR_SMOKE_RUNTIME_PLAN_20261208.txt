@@ -1,0 +1,2 @@
+Disposable Connector write-path check for the source-only runtime-plan validator increment.
+No Local execution or provider admission is implied.
