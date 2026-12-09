@@ -1,0 +1,2 @@
+D5B-P01-INVOCATION-DATA-VALIDATOR-R01 Connector write-path check.
+Operational transport evidence only. No Local execution or qualification.
