@@ -1,0 +1,4 @@
+Connector publication transport smoke only.
+Request: D5B-P01-PROVIDER-EVIDENCE-CONTINUATION-R01
+Base: c3c232023724cbad565b85e9b2c3beea8ce2789a
+No product acceptance or Local execution evidence.
