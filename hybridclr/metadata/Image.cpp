@@ -364,9 +364,22 @@ namespace metadata
             break;
         }
         case IL2CPP_TYPE_CMOD_REQD:
+        case IL2CPP_TYPE_CMOD_OPT:
         {
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+            // Unity 2022 stores num_mods in five bits. Wrapping to zero
+            // would make a modified signature appear unqualified.
+            if (type.num_mods == 31)
+            {
+                RaiseBadImageException("Image::ReadType too many custom modifiers");
+            }
+#endif
             ++type.num_mods;
             uint32_t encodeToken = reader.ReadCompressedUint32();
+            if (etype == IL2CPP_TYPE_CMOD_OPT)
+            {
+                goto readAgain;
+            }
             const Il2CppType* modType = ReadTypeFromToken(nullptr, nullptr, DecodeTypeDefOrRefOrSpecCodedIndexTableType(encodeToken), DecodeTypeDefOrRefOrSpecCodedIndexRowIndex(encodeToken));
             if (modType->type != IL2CPP_TYPE_CLASS && modType->type != IL2CPP_TYPE_VALUETYPE)
             {
@@ -391,12 +404,6 @@ namespace metadata
                     type.attrs |= PARAM_ATTRIBUTE_OPTIONAL;
                 }
             }
-            goto readAgain;
-        }
-        case IL2CPP_TYPE_CMOD_OPT:
-        {
-            ++type.num_mods;
-            uint32_t encodeToken = reader.ReadCompressedUint32();
             goto readAgain;
         }
         case IL2CPP_TYPE_INTERNAL:

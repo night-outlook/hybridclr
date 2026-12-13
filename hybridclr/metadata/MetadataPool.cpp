@@ -47,7 +47,10 @@ namespace metadata
 			hash = HashUtils::Combine(hash, t1->byref);
 
 			hash = il2cpp::utils::HashUtils::Combine(hash, t1->attrs);
-			//hash = il2cpp::utils::HashUtils::Combine(hash, t1->num_mods);
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+			// Preserve the count before image indexing, including pooled element types.
+			hash = HashUtils::Combine(hash, t1->num_mods);
+#endif
 			hash = il2cpp::utils::HashUtils::Combine(hash, t1->pinned);
 			//hash = il2cpp::utils::HashUtils::Combine(hash, t1->valuetype);
 
@@ -130,6 +133,9 @@ namespace metadata
 
 			if (t1->byref != t2->byref
 				|| t1->attrs != t2->attrs
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+				|| t1->num_mods != t2->num_mods
+#endif
 				|| t1->pinned != t2->pinned)
 			{
 				return false;

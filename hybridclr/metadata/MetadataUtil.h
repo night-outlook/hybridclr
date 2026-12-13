@@ -430,6 +430,11 @@ namespace metadata
             size_t h = (size_t)t1->data.dummy;
             h = il2cpp::utils::HashUtils::Combine(h, t1->attrs);
             h = il2cpp::utils::HashUtils::Combine(h, (size_t)t1->type);
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+            // LogicalMethodKey rejects modified types. Never reuse a plain
+            // descriptor for one, or contaminate a plain use in reverse.
+            h = il2cpp::utils::HashUtils::Combine(h, t1->num_mods);
+#endif
             h = il2cpp::utils::HashUtils::Combine(h, t1->byref);
             h = il2cpp::utils::HashUtils::Combine(h, t1->pinned);
 #if HYBRIDCLR_UNITY_2021_OR_NEW
@@ -447,6 +452,9 @@ namespace metadata
             return (t1->data.dummy == t2->data.dummy)
                 && t1->type == t2->type
                 && t1->attrs == t2->attrs
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+                && t1->num_mods == t2->num_mods
+#endif
                 && t1->byref == t2->byref
                 && t1->pinned == t2->pinned
 #if HYBRIDCLR_UNITY_2021_OR_NEW
