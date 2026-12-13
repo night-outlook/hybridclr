@@ -332,6 +332,43 @@ namespace metadata
 			return &_methodDefines[index];
 		}
 
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+        BlobReader::SignatureKind GetDefinitionSignatureKind(const MethodInfo* method) const
+        {
+            using Kind = BlobReader::SignatureKind;
+            if (!method || method->is_inflated || !_il2cppImage || !method->klass ||
+                method->klass->image != _il2cppImage || method->klass->generic_class || method->klass->rank ||
+                DecodeTokenTableType(method->token) != TableType::METHOD ||
+                DecodeTokenTableType(method->klass->token) != TableType::TYPEDEF)
+                return Kind::Missing;
+            const uint32_t rid = DecodeTokenRowIndex(method->token);
+            const uint32_t owner = DecodeTokenRowIndex(method->klass->token);
+            if (!rid || rid > _methodDefines.size() || rid > _methodSignatures.size() ||
+                !owner || owner > _typesDefines.size())
+                return Kind::Missing;
+            const Il2CppMethodDefinition& def = _methodDefines[rid - 1];
+            const Il2CppTypeDefinition& type = _typesDefines[owner - 1];
+            using Runtime = InterpreterMetadataIndexRuntime;
+            Runtime::Codec::DecodedData declaring, start;
+            if (method->methodMetadataHandle != reinterpret_cast<Il2CppMetadataMethodDefinitionHandle>(&def) ||
+                method->klass->typeMetadataHandle != reinterpret_cast<Il2CppMetadataTypeHandle>(&type) ||
+                def.token != method->token || type.token != method->klass->token ||
+                def.parameterCount != method->parameters_count ||
+                Runtime::Decode(def.declaringType, declaring) != Runtime::Error::None ||
+                declaring.imageId != _index || declaring.rawIndex != owner - 1 ||
+                Runtime::Decode(type.methodStart, start) != Runtime::Error::None ||
+                start.imageId != _index || start.rawIndex < 0 || start.rawIndex >= rid)
+                return Kind::Missing;
+            // A copied MethodInfo can keep both handles while substituting a
+            // different signature. Only the physical definition owns this row.
+            const uint32_t slot = rid - 1 - static_cast<uint32_t>(start.rawIndex);
+            if (!method->klass->methods || slot >= type.method_count ||
+                slot >= method->klass->method_count || method->klass->methods[slot] != method)
+                return Kind::Missing;
+            return _methodSignatures[rid - 1];
+        }
+#endif
+
 		MethodIndex GetMethodIndexFromDefinition(const Il2CppMethodDefinition* methodDefine)
 		{
 			return EncodeWithIndex((uint32_t)(methodDefine - &_methodDefines[0]));
@@ -848,6 +885,10 @@ namespace metadata
 		std::vector<InterfaceOffsetInfo> _interfaceOffsets;
 
 		std::vector<Il2CppMethodDefinition> _methodDefines;
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+		// Written with the definition table and immutable after publication.
+		std::vector<BlobReader::SignatureKind> _methodSignatures;
+#endif
 
 		std::vector<ParamDetail> _params;
 		std::vector<int32_t>* _paramRawIndex2ActualParamIndex; // rawIindex = rowIndex - 1; because local function, param list count maybe less than actual method param count

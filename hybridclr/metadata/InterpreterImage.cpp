@@ -1706,6 +1706,9 @@ namespace metadata
 		const Table& methodTb = _rawImage->GetTable(TableType::METHOD);
 
 		_methodDefines.resize(methodTb.rowNum);
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+		_methodSignatures.assign(methodTb.rowNum, BlobReader::SignatureKind::Missing);
+#endif
 		for (Il2CppMethodDefinition& md : _methodDefines)
 		{
 			md.genericContainerIndex = kGenericContainerIndexInvalid;
@@ -1807,6 +1810,10 @@ namespace metadata
 					GetGenericContainerByRawIndex(DecodeMetadataIndex(md.genericContainerIndex)),
 					md,
 					_params);
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+				// Only a complete MethodDef decode supplies evidence for this row.
+				_methodSignatures[rawMethodStart + m] = methodSigReader.GetSignatureKind();
+#endif
 				const size_t actualParamCount = _params.size() - actualParamStart;
 				if (actualParamCount >= 256)
 				{

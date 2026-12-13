@@ -294,6 +294,12 @@ namespace metadata
         case IL2CPP_TYPE_CLASS:
         {
             uint32_t codedIndex = reader.ReadCompressedUint32(); // 低2位为type, 高位为index
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+            // TypeSpec is decoded through another blob reader. Its contents
+            // cannot certify that the enclosing signature is unqualified.
+            if ((codedIndex & 3u) == 2u)
+                reader.NoteIndirectType();
+#endif
             underlyingType = ReadTypeFromToken(klassGenericContainer, methodGenericContainer, DecodeTypeDefOrRefOrSpecCodedIndexTableType(codedIndex), DecodeTypeDefOrRefOrSpecCodedIndexRowIndex(codedIndex));
             break;
         }
@@ -311,6 +317,9 @@ namespace metadata
         }
         case IL2CPP_TYPE_FNPTR:
         {
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+            reader.NoteIndirectType();
+#endif
             // il2cpp doesn't support FNPTR. il2cpp treats IL2CPP_TYPE_FNPTR as IL2CPP_TYPE_I.
             // so we handle it as IL2CPP_TYPE_I.
             // 
@@ -367,6 +376,7 @@ namespace metadata
         case IL2CPP_TYPE_CMOD_OPT:
         {
 #if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+            reader.NoteDecoration();
             // Unity 2022 stores num_mods in five bits. Wrapping to zero
             // would make a modified signature appear unqualified.
             if (type.num_mods == 31)
@@ -422,6 +432,9 @@ namespace metadata
         }
         case IL2CPP_TYPE_PINNED:
         {
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+            reader.NoteDecoration();
+#endif
             type.pinned = true;
             goto readAgain;
         }
