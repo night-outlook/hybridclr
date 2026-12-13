@@ -3038,6 +3038,9 @@ namespace metadata
 
 	void InterpreterImage::ReadMethodDefSig(BlobReader& reader, const Il2CppGenericContainer* klassGenericContainer, const Il2CppGenericContainer* methodGenericContainer, Il2CppMethodDefinition& methodDef, std::vector<ParamDetail>& paramArr)
 	{
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+		reader.BeginDefinitionSignature();
+#endif
 		uint8_t rawSigFlags = reader.ReadByte();
 
 		if (rawSigFlags & (uint8_t)MethodSigFlags::GENERIC)

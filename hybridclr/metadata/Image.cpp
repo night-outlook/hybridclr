@@ -194,8 +194,14 @@ namespace metadata
 
         const Il2CppType* eleType = ReadType(reader, klassGenericContainer, methodGenericContainer);
         type.etype = eleType;
-        type.rank = reader.ReadCompressedUint32();
-        type.numsizes = reader.ReadCompressedUint32();
+        const uint32_t rank = reader.ReadCompressedUint32();
+        const uint32_t sizes = reader.ReadCompressedUint32();
+        type.rank = static_cast<uint8_t>(rank);
+        type.numsizes = static_cast<uint8_t>(sizes);
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+        if (!rank || type.rank != rank || type.numsizes != sizes || sizes > rank)
+            reader.NoteShapeMismatch();
+#endif
         if (type.numsizes > 0)
         {
             type.sizes = (int*)HYBRIDCLR_CALLOC(type.numsizes, sizeof(int));
@@ -208,13 +214,29 @@ namespace metadata
         {
             type.sizes = nullptr;
         }
-        type.numlobounds = reader.ReadCompressedUint32();
+        const uint32_t bounds = reader.ReadCompressedUint32();
+        type.numlobounds = static_cast<uint8_t>(bounds);
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+        if (type.numlobounds != bounds || bounds > rank)
+            reader.NoteShapeMismatch();
+#endif
         if (type.numlobounds > 0)
         {
             type.lobounds = (int*)HYBRIDCLR_CALLOC(type.numlobounds, sizeof(int));
             for (uint8_t i = 0; i < type.numlobounds; i++)
             {
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+                const uint32_t offset = reader.GetReadPosition();
+#endif
                 type.lobounds[i] = reader.ReadCompressedInt32();
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+                // The legacy signed reader infers sign extension from magnitude.
+                // A wide negative value can therefore collapse to a narrower one.
+                const uint32_t width = reader.GetReadPosition() - offset;
+                const int lower = type.lobounds[i];
+                if (lower < 0 && ((width == 2 && lower >= -64) || (width == 4 && lower >= -8192)))
+                    reader.NoteShapeMismatch();
+#endif
             }
         }
         else
@@ -223,6 +245,78 @@ namespace metadata
         }
         return arrType;
     }
+
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+    // VM generic equality intentionally ignores some MethodTypeShape fields.
+    // Compare each original input with the final class, since either cache
+    // can substitute a descriptor. Only num_mods may be borrowed here.
+    // Nested attributes are not logical type identity.
+    static bool SameMethodTypeShape(const Il2CppType* input, const Il2CppType* retained, uint32_t depth);
+
+    static bool SameGenericMethodShape(const Il2CppType* base, const Il2CppType* const* arguments,
+        uint32_t count, const Il2CppGenericClass* retained, uint32_t depth)
+    {
+        if (!retained || retained->context.method_inst || !arguments || !count || count > 32)
+            return false;
+        const Il2CppGenericInst* inst = retained->context.class_inst;
+        if (!inst || !inst->type_argv || inst->type_argc != count ||
+            !SameMethodTypeShape(base, retained->type, depth + 1))
+            return false;
+        for (uint32_t i = 0; i < count; ++i)
+            if (!SameMethodTypeShape(arguments[i], inst->type_argv[i], depth + 1))
+                return false;
+        return true;
+    }
+
+    static bool SameMethodTypeShape(const Il2CppType* input, const Il2CppType* retained, uint32_t depth)
+    {
+        if (!input || !retained || depth >= 128 || input->pinned || retained->pinned)
+            return false;
+        if (input == retained)
+            return true;
+        if (input->type != retained->type || input->byref != retained->byref ||
+            input->valuetype != retained->valuetype)
+            return false;
+        switch (input->type)
+        {
+        case IL2CPP_TYPE_CLASS:
+        case IL2CPP_TYPE_VALUETYPE:
+            return input->data.typeHandle == retained->data.typeHandle;
+        case IL2CPP_TYPE_VAR:
+        case IL2CPP_TYPE_MVAR:
+            return input->data.genericParameterHandle == retained->data.genericParameterHandle;
+        case IL2CPP_TYPE_PTR:
+        case IL2CPP_TYPE_SZARRAY:
+            return SameMethodTypeShape(input->data.type, retained->data.type, depth + 1);
+        case IL2CPP_TYPE_ARRAY:
+        {
+            const Il2CppArrayType* a = input->data.array;
+            const Il2CppArrayType* b = retained->data.array;
+            if (!a || !b || !a->rank || a->rank != b->rank ||
+                a->numsizes != b->numsizes || a->numlobounds != b->numlobounds ||
+                (a->numsizes && (!a->sizes || !b->sizes)) ||
+                (a->numlobounds && (!a->lobounds || !b->lobounds)))
+                return false;
+            for (uint32_t i = 0; i < a->numsizes; ++i)
+                if (a->sizes[i] != b->sizes[i]) return false;
+            for (uint32_t i = 0; i < a->numlobounds; ++i)
+                if (a->lobounds[i] != b->lobounds[i]) return false;
+            return SameMethodTypeShape(a->etype, b->etype, depth + 1);
+        }
+        case IL2CPP_TYPE_GENERICINST:
+        {
+            const Il2CppGenericClass* generic = input->data.generic_class;
+            if (!generic || generic->context.method_inst || !generic->context.class_inst)
+                return false;
+            const Il2CppGenericInst* inst = generic->context.class_inst;
+            return SameGenericMethodShape(generic->type, inst->type_argv, inst->type_argc,
+                retained->data.generic_class, depth);
+        }
+        default:
+            return true; // Primitive identity is fully determined by the flags above.
+        }
+    }
+#endif
 
     const Il2CppGenericClass* Image::ReadGenericClass(BlobReader& reader, const Il2CppGenericContainer* klassGenericContainer, const Il2CppGenericContainer* methodGenericContainer)
     {
@@ -239,7 +333,13 @@ namespace metadata
         }
         const Il2CppGenericInst* genericInst = il2cpp::vm::MetadataCache::GetGenericInst(types, argc);
 
-        return il2cpp::metadata::GenericMetadata::GetGenericClass(genericBase, genericInst);
+        const Il2CppGenericClass* result = il2cpp::metadata::GenericMetadata::GetGenericClass(genericBase, genericInst);
+#if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
+        if (reader.GetSignatureKind() == BlobReader::SignatureKind::Plain &&
+            !SameGenericMethodShape(genericBase, types, argc, result, 0))
+            reader.NoteShapeMismatch();
+#endif
+        return result;
     }
 
     const Il2CppType* Image::ReadType(BlobReader& reader, const Il2CppGenericContainer* klassGenericContainer, const Il2CppGenericContainer* methodGenericContainer)

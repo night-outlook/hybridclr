@@ -20,9 +20,19 @@ namespace metadata
 #if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
         // One reader spans a MethodDef return and all its parameters, including
         // recursive generic arguments. Never infer this from an interned tuple.
-        enum class SignatureKind : uint8_t { Missing, Plain, Decorated, Indirect };
+        enum class SignatureKind : uint8_t { Missing, Plain, Decorated, Indirect, ShapeMismatch };
+        void BeginDefinitionSignature() { _signatureKind = SignatureKind::Plain; }
         SignatureKind GetSignatureKind() const { return _signatureKind; }
-        void NoteDecoration() { _signatureKind = SignatureKind::Decorated; }
+        void NoteDecoration()
+        {
+            if (_signatureKind != SignatureKind::Missing)
+                _signatureKind = SignatureKind::Decorated;
+        }
+        void NoteShapeMismatch()
+        {
+            if (_signatureKind == SignatureKind::Plain)
+                _signatureKind = SignatureKind::ShapeMismatch;
+        }
         void NoteIndirectType()
         {
             if (_signatureKind == SignatureKind::Plain)
@@ -275,7 +285,8 @@ namespace metadata
         const uint32_t _length;
         uint32_t _readPos;
 #if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
-        SignatureKind _signatureKind = SignatureKind::Plain;
+        // Other readers never request an interpreter MethodDef key.
+        SignatureKind _signatureKind = SignatureKind::Missing;
 #endif
     };
 
