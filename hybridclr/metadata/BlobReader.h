@@ -20,9 +20,15 @@ namespace metadata
 #if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
         // One reader spans a MethodDef return and all its parameters, including
         // recursive generic arguments. Never infer this from an interned tuple.
-        enum class SignatureKind : uint8_t { Missing, Plain, Decorated, Indirect, ShapeMismatch };
+        enum class SignatureKind : uint8_t { Missing, Plain, Decorated, Indirect, ShapeMismatch, UnsupportedConvention };
         void BeginDefinitionSignature() { _signatureKind = SignatureKind::Plain; }
         SignatureKind GetSignatureKind() const { return _signatureKind; }
+        SignatureKind DefinitionKind(bool instance, bool generic) const
+        {
+            // Only called for the complete MethodDef blob, starting at byte zero.
+            const uint8_t expected = (instance ? 0x20 : 0) | (generic ? 0x10 : 0);
+            return _length && _buf[0] == expected ? _signatureKind : SignatureKind::UnsupportedConvention;
+        }
         void NoteDecoration()
         {
             if (_signatureKind != SignatureKind::Missing)

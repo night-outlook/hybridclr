@@ -1812,7 +1812,10 @@ namespace metadata
 					_params);
 #if HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
 				// Only a complete MethodDef decode supplies evidence for this row.
-				_methodSignatures[rawMethodStart + m] = methodSigReader.GetSignatureKind();
+				// Never infer a calling convention from an interned descriptor.
+                const bool instanceDefinition = IsInstanceMethod(&md);
+                const bool genericDefinition = DecodeMetadataIndex(md.genericContainerIndex) != kGenericContainerIndexInvalid;
+                _methodSignatures[rawMethodStart + m] = methodSigReader.DefinitionKind(instanceDefinition, genericDefinition);
 #endif
 				const size_t actualParamCount = _params.size() - actualParamStart;
 				if (actualParamCount >= 256)
