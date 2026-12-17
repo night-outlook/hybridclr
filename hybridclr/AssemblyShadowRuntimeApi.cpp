@@ -6,6 +6,7 @@
 #include "vm/String.h"
 #include "utils/StringUtils.h"
 
+#include <cstdio>
 #include <exception>
 #include <string>
 #include <utility>
@@ -217,7 +218,21 @@ namespace hybridclr
 #if !HYBRIDCLR_ENABLE_ASSEMBLY_SHADOW
         return Disabled();
 #else
-        try { return ErrorCode(il2cpp::vm::AssemblyShadow::CommitTransaction()); }
+        try
+        {
+            const auto result = il2cpp::vm::AssemblyShadow::CommitTransaction();
+            if (result != AssemblyShadowError::Success)
+            {
+                // Terminal rejection can prevent all subsequent managed telemetry.
+                // Use the read-only native state before returning the original error.
+                il2cpp::vm::AssemblyShadowState state = il2cpp::vm::AssemblyShadowState::Disabled;
+                const auto observed = il2cpp::vm::AssemblyShadow::GetState(state);
+                std::fprintf(stderr, "[AssemblyShadowCommit] result=%d observed=%d state=%d generation=%llu\n",
+                    ErrorCode(result), ErrorCode(observed), static_cast<int32_t>(state),
+                    static_cast<unsigned long long>(il2cpp::vm::AssemblyShadow::ActiveGeneration()));
+            }
+            return ErrorCode(result);
+        }
         catch (const std::exception&) { return UnexpectedMutationFailure(); }
         catch (...) { return UnexpectedMutationFailure(); }
 #endif
